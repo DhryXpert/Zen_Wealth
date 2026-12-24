@@ -1,58 +1,81 @@
-import React, { useState } from "react";
+import { useState } from "react";
 import Input from "../Inputs/Input";
 import EmojiPickerPopup from "../EmojiPickerPopup";
+import { formatInputDate } from "../../utils/helper";
 
-const AddExpenseForm = ({ onAddExpense }) => {
-  const [income, setIncome] = useState({
-    category: "",
-    amount: "",
-    date: "",
-    icon: "",
+const AddExpenseForm = ({ onSubmit, initialData = null }) => {
+  const [expense, setExpense] = useState({
+    category: initialData?.category || "",
+    amount: initialData?.amount != null ? String(initialData.amount) : "",
+    date: formatInputDate(initialData?.date) || "",
+    icon: initialData?.icon || "",
   });
+  const [loading, setLoading] = useState(false);
 
-  const handleChange = (key, value) => setIncome({ ...income, [key]: value });
+  const isEditMode = Boolean(initialData?._id);
+
+  const handleChange = (key, value) =>
+    setExpense((prev) => ({ ...prev, [key]: value }));
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    if (loading) return;
+    setLoading(true);
+    try {
+      await onSubmit(expense);
+    } finally {
+      setLoading(false);
+    }
+  };
 
   return (
-    <div>
+    <form onSubmit={handleSubmit}>
       <EmojiPickerPopup
-        icon={income.icon}
+        icon={expense.icon}
         onSelect={(selectedIcon) => handleChange("icon", selectedIcon)}
       />
 
       <Input
-        value={income.category}
+        value={expense.category}
         onChange={({ target }) => handleChange("category", target.value)}
         label="Category"
-        placeholder="Rent, Groceries, etc"
+        placeholder="Rent, Groceries, etc."
         type="text"
       />
 
       <Input
-        value={income.amount}
+        value={expense.amount}
         onChange={({ target }) => handleChange("amount", target.value)}
         label="Amount"
         placeholder="Enter your expense amount"
         type="number"
+        step="any"
+        min="0.01"
       />
 
       <Input
-        value={income.date}
+        value={expense.date}
         onChange={({ target }) => handleChange("date", target.value)}
         label="Date"
-        placeholder=""
         type="date"
       />
 
       <div className="flex justify-end mt-6">
         <button
-          type="button"
-          className="add-btn add-btn-fill"
-          onClick={() => onAddExpense(income)}
+          type="submit"
+          className="add-btn add-btn-fill disabled:opacity-50 disabled:cursor-not-allowed"
+          disabled={loading}
         >
-          Add Expense
+          {loading
+            ? isEditMode
+              ? "Updating..."
+              : "Adding..."
+            : isEditMode
+              ? "Update Expense"
+              : "Add Expense"}
         </button>
       </div>
-    </div>
+    </form>
   );
 };
 

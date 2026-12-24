@@ -1,46 +1,43 @@
-import React, { useEffect, useState } from "react";
+import { useMemo } from "react";
 import CustomPieChart from "../Charts/CustomPieChart";
+import { formatCurrency } from "../../utils/helper";
 
-const COLORS = ["#875CF5", "#FA2C37","#FF6900","#4f39f6"];
+const COLORS = ["#875CF5", "#22C55E", "#FF6900", "#3B82F6", "#EC4899", "#64748B"];
 
-const RecentIncomeWithChart = ({ data, totalIncome }) => {
-  const [chartData, setChartData] = useState([]);
-
-  const prepareChartData = () => {
+const RecentIncomeWithChart = ({ data = [], totalIncome = 0 }) => {
+  const chartData = useMemo(() => {
     const grouped = {};
     data?.forEach((item) => {
       const source = item?.source || "Other";
-      if (grouped[source]) {
-        grouped[source] += item?.amount || 0;
-      } else {
-        grouped[source] = item?.amount || 0;
-      }
+      grouped[source] = (grouped[source] || 0) + (Number(item?.amount) || 0);
     });
 
-    const dataArr = Object.entries(grouped).map(([name, amount]) => ({
-      name,
-      amount,
-    }));
+    const sorted = Object.entries(grouped)
+      .map(([name, amount]) => ({ name, amount }))
+      .sort((a, b) => b.amount - a.amount);
 
-    setChartData(dataArr);
-  };
+    if (sorted.length <= 5) {
+      return sorted;
+    }
 
-  useEffect(() => {
-    prepareChartData();
+    const topFive = sorted.slice(0, 5);
+    const otherAmount = sorted
+      .slice(5)
+      .reduce((acc, item) => acc + item.amount, 0);
 
-    return () => {};
+    return [...topFive, { name: "Other", amount: otherAmount }];
   }, [data]);
 
   return (
     <div className="card">
-      <div className="flex items-center justify-between ">
-        <h5 className="text-lg">Last 60 Days Income</h5>
+      <div className="flex items-center justify-between">
+        <h5 className="text-lg font-medium">Last 60 Days Income</h5>
       </div>
 
       <CustomPieChart
         data={chartData}
-        label="Total Income"
-        totalAmount={`₹${totalIncome}`}
+        label="60-Day Income"
+        totalAmount={formatCurrency(totalIncome)}
         showTextAnchor
         colors={COLORS}
       />

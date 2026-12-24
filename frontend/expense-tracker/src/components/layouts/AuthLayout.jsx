@@ -1,52 +1,74 @@
-import React from "react";
 import CARD_2 from "../../assets/Images/card2.png";
-import { LuTrendingUpDown } from "react-icons/lu";
+import { LuTrendingUpDown, LuSparkles, LuShieldCheck } from "react-icons/lu";
 import ThemeToggle from "../ThemeToggle";
 
-const AuthLayout = ({children}) => {
-    return <div className="flex">
-            <div className="w-screen h-screen md:w-[60vw] px-12 pt-8 pb-12 relative">
-                <div className="flex justify-between items-center mb-6">
-                    <h2 className="text-lg font-medium text-black">Zen Wealth</h2>
-                    <ThemeToggle />
-                </div>
-                {children}
-            </div>
+const AuthLayout = ({ children }) => {
+  return (
+    <div className="flex min-h-screen bg-[var(--surface-page)] text-[var(--text-main)]">
+      <div className="w-full md:w-[60vw] px-6 sm:px-12 pt-8 pb-12 flex flex-col">
+        <div className="flex justify-between items-center mb-6">
+          <h2 className="text-lg font-semibold text-[var(--text-main)]">
+            Zen Wealth
+          </h2>
+          <ThemeToggle />
+        </div>
+        <div className="flex-1 flex flex-col justify-center">{children}</div>
+      </div>
 
-    <div className="hidden md:block w-[40vw] h-screen bg-violet-50 bg-auth-bg-img bg-cover bg-no-repeat bg-center overflow-hidden p-8 relative ">
-        <div className="w-48 h-48 rounded-[40px] bg-purple-600 absolute -top-7 -left-5"/>
-        <div className="w-48 h-48 rounded-[40px] border-[20px] border-fuchsia-600 absolute top-[30%] right-10"/>
-        <div className="w-48 h-48 rounded-[40px] bg-violet-500 absolute -bottom-7 -left-5"/>
+      <div className="hidden md:flex flex-col justify-between w-[40vw] min-h-screen bg-violet-50 dark:bg-[#161423] overflow-hidden p-8 relative border-l border-[var(--border-default)]">
+        <div className="w-48 h-48 rounded-[40px] bg-purple-600/90 absolute -top-7 -left-5" />
+        <div className="w-48 h-48 rounded-[40px] border-[20px] border-fuchsia-600/80 absolute top-[32%] right-8" />
+        <div className="w-48 h-48 rounded-[40px] bg-violet-500/85 absolute -bottom-7 -left-5" />
 
-        <div className="grid grid-cols-1 z-20">
-            <StatsInfoCard
+        <div className="relative z-10 space-y-3">
+          <FeatureHighlightCard
             icon={<LuTrendingUpDown />}
-            label="Track Your Income & Expenses"
-            value="430,000"
+            title="Real-Time Cashflow Tracking"
+            description="Monitor income streams, daily spending trends, and category breakdowns."
             color="bg-primary"
-            />
+          />
+          <FeatureHighlightCard
+            icon={<LuSparkles />}
+            title="AI Financial Insights"
+            description="Ask natural questions grounded directly in your personal ledger."
+            color="bg-fuchsia-600"
+          />
+          <FeatureHighlightCard
+            icon={<LuShieldCheck />}
+            title="Export & Privacy Controls"
+            description="Export spreadsheets anytime with isolated user-level records."
+            color="bg-emerald-600"
+          />
         </div>
 
-        <img 
-            src={CARD_2}
-            className="w-64 lg:w-[90%] absolute bottom-10 shadow-lg shadow-blue-400/15 rounded-[30px]"
+        <img
+          src={CARD_2}
+          alt="Zen Wealth transaction analytics preview"
+          className="w-64 lg:w-[88%] relative z-10 mx-auto mt-6 shadow-xl shadow-purple-500/10 rounded-[26px] border border-[var(--border-default)]"
         />
-        </div>
+      </div>
     </div>
+  );
 };
 
 export default AuthLayout;
 
-const StatsInfoCard = ({ icon, label, value, color }) => {
-    return <div className="flex gap-6 bg-white p-4 rounded-xl shadow-md shadow-purple-400/10 border border-gray-200/50 z-10">
-            <div
-                className={`w-12 h-12 flex items-center justify-center text-[26px] text-white ${color} rounded-full drop-shadow-xl`}
-            >
-                {icon}
-            </div>
-            <div>
-                <h6 className="text-xs text-gray-500 mb-1">{label}</h6>
-                <span className="text-[20px]">₹{value}</span>
-            </div>
-        </div> 
+const FeatureHighlightCard = ({ icon, title, description, color }) => {
+  return (
+    <div className="flex items-start gap-4 bg-[var(--surface-card)]/95 backdrop-blur-sm p-4 rounded-xl shadow-md border border-[var(--border-default)]">
+      <div
+        className={`w-11 h-11 shrink-0 flex items-center justify-center text-xl text-white ${color} rounded-full shadow-md`}
+      >
+        {icon}
+      </div>
+      <div>
+        <h6 className="text-sm font-semibold text-[var(--text-main)]">
+          {title}
+        </h6>
+        <p className="text-xs text-[var(--text-muted)] mt-0.5 leading-relaxed">
+          {description}
+        </p>
+      </div>
+    </div>
+  );
 };

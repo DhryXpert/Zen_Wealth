@@ -1,27 +1,40 @@
-import moment from "moment";
+import { format, isValid } from "date-fns";
 
 export const validateEmail = (email) => {
   const regex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-  return regex.test(email);
+  return regex.test(String(email || "").trim());
 };
 
 export const getInitials = (name) => {
-  if (!name) return "";
+  const words = String(name || "")
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean);
 
-  const words = name.split(" ");
-  let initials = "";
+  if (words.length === 0) return "";
 
-  for (let i = 0; i < Math.min(words.length, 2); i++) {
-    initials += words[i][0];
-  }
+  return words
+    .slice(0, 2)
+    .map((word) => word[0].toUpperCase())
+    .join("");
+};
 
-  return initials.toUpperCase();
+export const formatDate = (dateValue, pattern = "do MMM yyyy") => {
+  if (!dateValue) return "";
+  const parsed = new Date(dateValue);
+  return isValid(parsed) ? format(parsed, pattern) : "";
+};
+
+export const formatInputDate = (dateValue) => {
+  if (!dateValue) return "";
+  const parsed = new Date(dateValue);
+  return isValid(parsed) ? format(parsed, "yyyy-MM-dd") : "";
 };
 
 export const addThousandSeparator = (num) => {
-  if (num == null || isNaN(num)) return "";
+  if (num == null || isNaN(Number(num))) return "0";
 
-  const [integerPart, fractionPart] = num.toString().split(".");
+  const [integerPart, fractionPart] = Number(num).toString().split(".");
   const formattedIntegerPart = integerPart.replace(
     /\B(?=(\d{3})+(?!\d))/g,
     ",",
@@ -32,32 +45,52 @@ export const addThousandSeparator = (num) => {
     : formattedIntegerPart;
 };
 
+export const formatCurrency = (amount, currency = "INR") => {
+  const numericAmount = Number(amount);
+  const safeAmount = Number.isFinite(numericAmount) ? numericAmount : 0;
+
+  try {
+    return new Intl.NumberFormat(currency === "INR" ? "en-IN" : "en-US", {
+      style: "currency",
+      currency,
+      minimumFractionDigits: Number.isInteger(safeAmount) ? 0 : 2,
+      maximumFractionDigits: 2,
+    }).format(safeAmount);
+  } catch {
+    return `₹${addThousandSeparator(safeAmount)}`;
+  }
+};
+
 export const prepareExpenseBarChartData = (data = []) => {
   const sortedData = [...data].sort(
     (a, b) => new Date(a.date) - new Date(b.date),
   );
 
-  const chartData = sortedData.map((item, index) => ({
-    month: `${moment(item?.date).format("Do MMM")} • ${index + 1}`,
-    displayMonth: moment(item?.date).format("Do MMM"),
-    category: item?.category,
-    amount: item?.amount,
-  }));
-
-  return chartData;
+  return sortedData.map((item, index) => {
+    const displayMonth = formatDate(item?.date, "do MMM");
+    return {
+      month: `${displayMonth} • ${index + 1}`,
+      displayMonth,
+      category: item?.category,
+      amount: item?.amount || 0,
+    };
+  });
 };
 
 export const prepareIncomeBarChartData = (data = []) => {
   const sortedData = [...data].sort(
     (a, b) => new Date(a.date) - new Date(b.date),
   );
-  const chartData = sortedData.map((item) => ({
-    month: moment(item?.date).format("Do MMM"),
-    amount: item?.amount,
-    source: item?.source,
-  }));
 
-  return chartData;
+  return sortedData.map((item, index) => {
+    const displayMonth = formatDate(item?.date, "do MMM");
+    return {
+      month: `${displayMonth} • ${index + 1}`,
+      displayMonth,
+      amount: item?.amount || 0,
+      source: item?.source,
+    };
+  });
 };
 
 export const prepareExpenseLineChartData = (data = []) => {
@@ -65,12 +98,13 @@ export const prepareExpenseLineChartData = (data = []) => {
     (a, b) => new Date(a.date) - new Date(b.date),
   );
 
-  const chartData = sortedData.map((item, index) => ({
-    month: `${moment(item?.date).format("Do MMM")} • ${index + 1}`,
-    displayMonth: moment(item?.date).format("Do MMM"),
-    amount: item?.amount,
-    category: item?.category,
-  }));
-
-  return chartData;
+  return sortedData.map((item, index) => {
+    const displayMonth = formatDate(item?.date, "do MMM");
+    return {
+      month: `${displayMonth} • ${index + 1}`,
+      displayMonth,
+      amount: item?.amount || 0,
+      category: item?.category,
+    };
+  });
 };

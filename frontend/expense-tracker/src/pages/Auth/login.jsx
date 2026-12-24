@@ -1,11 +1,11 @@
-import React, { useState, useContext } from "react";
+import { useState } from "react";
 import AuthLayout from "../../components/layouts/AuthLayout";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import Input from "../../components/Inputs/Input";
 import { validateEmail } from "../../utils/helper";
 import axiosInstance from "../../utils/axiosInstance";
 import { API_PATHS } from "../../utils/apiPaths";
-import { UserContext } from "../../context/userContext";
+import { useUser } from "../../context/UserContextObject";
 
 const Login = () => {
   const [email, setEmail] = useState("");
@@ -13,36 +13,36 @@ const Login = () => {
   const [error, setError] = useState(null);
   const [isLoading, setIsLoading] = useState(false);
 
-  const { updateUser } = useContext(UserContext);
-
+  const { updateUser } = useUser();
   const navigate = useNavigate();
+  const location = useLocation();
 
-  //Handle Login From Submit
   const handleLogin = async (e) => {
     e.preventDefault();
 
-    if (!email) {
-      setError("Please enter the email address");
+    const trimmedEmail = email.trim();
+
+    if (!trimmedEmail) {
+      setError("Please enter the email address.");
       return;
     }
 
-    if (!validateEmail(email)) {
+    if (!validateEmail(trimmedEmail)) {
       setError("Please enter a valid email address.");
       return;
     }
 
     if (!password) {
-      setError("Please enter the password");
+      setError("Please enter the password.");
       return;
     }
 
-    setError("");
+    setError(null);
     setIsLoading(true);
 
-    //Login API call
     try {
       const response = await axiosInstance.post(API_PATHS.AUTH.LOGIN, {
-        email,
+        email: trimmedEmail,
         password,
       });
       const { token, user } = response.data;
@@ -50,12 +50,13 @@ const Login = () => {
       if (token) {
         localStorage.setItem("token", token);
         updateUser(user);
-        navigate("/dashboard");
+        const redirectTo = location.state?.from?.pathname || "/dashboard";
+        navigate(redirectTo, { replace: true });
       }
-    } catch (error) {
-      if (error.response && error.response.data.message) {
-        setError(error.response.data.message);
-      } else if (error.code === "ERR_NETWORK" || !error.response) {
+    } catch (err) {
+      if (err.response?.data?.message) {
+        setError(err.response.data.message);
+      } else if (err.code === "ERR_NETWORK" || !err.response) {
         setError("Network Error: Is the backend server running?");
       } else {
         setError("Something went wrong. Please try again.");
@@ -67,10 +68,12 @@ const Login = () => {
 
   return (
     <AuthLayout>
-      <div className="lg:w-[70%] h-3/4 md:h-full flex flex-col justify-center">
-        <h3 className="text-xl font-semibold text-black">Welcome Back</h3>
-        <p className="text-xs text-slate-700 mt-[5px] mb-6">
-          Please Enter your details to log in
+      <div className="lg:w-[70%] w-full flex flex-col justify-center">
+        <h3 className="text-xl font-semibold text-[var(--text-main)]">
+          Welcome Back
+        </h3>
+        <p className="text-xs text-[var(--text-muted)] mt-1.5 mb-6">
+          Please enter your details to log in
         </p>
 
         <form onSubmit={handleLogin}>
@@ -78,22 +81,24 @@ const Login = () => {
             value={email}
             onChange={({ target }) => {
               setEmail(target.value);
-              if (error) setError(null); // Clear error when typing
+              if (error) setError(null);
             }}
             label="Email Address"
             placeholder="john@example.com"
-            type="text"
+            type="email"
+            autoComplete="email"
           />
 
           <Input
             value={password}
             onChange={({ target }) => {
               setPassword(target.value);
-              if (error) setError(null); // Clear error when typing
+              if (error) setError(null);
             }}
             label="Password"
             placeholder="Min 8 Characters"
             type="password"
+            autoComplete="current-password"
           />
 
           {error && <p className="text-red-500 text-xs pb-2.5">{error}</p>}
@@ -102,10 +107,10 @@ const Login = () => {
             {isLoading ? "Logging In..." : "LOGIN"}
           </button>
 
-          <p className="text-[13px] text-slate-800 mt-3">
-            Don't have an account?{" "}
+          <p className="text-[13px] text-[var(--text-secondary)] mt-3">
+            Don&apos;t have an account?{" "}
             <Link className="font-medium text-primary underline" to="/signup">
-              SignUp
+              Sign Up
             </Link>
           </p>
         </form>

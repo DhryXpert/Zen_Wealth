@@ -1,30 +1,56 @@
-import React from "react";
+import { useEffect, useId } from "react";
 import { MdClose } from "react-icons/md";
 
 const Modal = ({ children, isOpen, onClose, title }) => {
+  const titleId = useId();
 
-  if(!isOpen) return null;
+  useEffect(() => {
+    if (!isOpen) return;
+
+    const handleKeyDown = (event) => {
+      if (event.key === "Escape") {
+        onClose?.();
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [isOpen, onClose]);
+
+  if (!isOpen) return null;
+
   return (
-    <div className="fixed top-0 right-0 left-0 z-50 flex justify-center items-center w-full h-[calc(100%-1rem)] max-h-full overflow-y-auto overflow-x-hidden bg-black/20 bg-opacity-50">
-      <div className="relative p-4 w-full max-w-2xl max-h-full">
-        {/* Modal content */}
-        <div className="relative bg-white rounded-lg shadow-sm dark:bg-gray-700">
-          {/* Modal Header */}
-
-          <div className="flex items-center justify-between p-4 md:p-5 border-b rounded-t dark:border-gray-600 border-gray-200">
-            <h3 className="text-lg font-medium text-gray-900 dark:text-white">
+    <div
+      className="fixed inset-0 z-50 flex justify-center items-center w-full h-full overflow-y-auto overflow-x-hidden bg-black/50 backdrop-blur-[2px] p-4"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby={titleId}
+      onClick={(event) => {
+        if (event.target === event.currentTarget) {
+          onClose?.();
+        }
+      }}
+    >
+      <div className="relative w-full max-w-2xl max-h-full">
+        <div className="relative bg-[var(--surface-card)] text-[var(--text-main)] rounded-2xl shadow-2xl border border-[var(--border-default)]">
+          <div className="flex items-center justify-between p-4 md:p-5 border-b border-[var(--border-default)] rounded-t-2xl">
+            <h3
+              id={titleId}
+              className="text-lg font-semibold text-[var(--text-main)]"
+            >
               {title}
             </h3>
 
-            <button 
-            type="button" 
-            className="text-gray-400 bg-transparent hover:bg-gray-200 hover:text-gray-900 rounded-lg text-sm w-8 h-8 inline-flex justify-center items-center dark:hover:bg-gray-600 dark:hover:text-white cursor-pointer" 
-            onClick={onClose}>
-              <MdClose className="text-lg"/>
+            <button
+              type="button"
+              aria-label="Close modal"
+              className="text-[var(--text-muted)] bg-transparent hover:bg-[var(--surface-subtle)] hover:text-[var(--text-main)] rounded-lg text-sm w-8 h-8 inline-flex justify-center items-center cursor-pointer transition-colors"
+              onClick={onClose}
+            >
+              <MdClose className="text-lg" />
             </button>
           </div>
 
-          {/*Modal Body */}
           <div className="p-4 md:p-5 space-y-4">{children}</div>
         </div>
       </div>

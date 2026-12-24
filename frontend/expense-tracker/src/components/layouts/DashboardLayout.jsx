@@ -1,23 +1,21 @@
-import React, { useContext } from "react";
-import { UserContext } from "../../context/userContext";
 import Navbar from "./Navbar";
 import SideMenu from "./SideMenu";
-import { useUserAuth } from "../../hooks/useUserAuth";
+import { useUser } from "../../context/UserContextObject";
 
 const DashboardLayout = ({ children, activeMenu }) => {
-  useUserAuth();
-  const { user } = useContext(UserContext);
+  const { user } = useUser();
+
   return (
-    <div className="">
+    <div className="min-h-screen bg-[var(--surface-page)] text-[var(--text-main)]">
       <Navbar activeMenu={activeMenu} />
 
       {user && (
         <div className="flex">
-          <div className="max-[1080px]:hidden">
+          <div className="hidden lg:block shrink-0">
             <SideMenu activeMenu={activeMenu} />
           </div>
 
-          <div className="grow mx-5">{children}</div>
+          <main className="grow min-w-0 mx-4 md:mx-6 pb-8">{children}</main>
         </div>
       )}
     </div>

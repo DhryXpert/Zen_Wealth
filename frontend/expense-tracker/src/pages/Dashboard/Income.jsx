@@ -1,110 +1,135 @@
-import React, { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
+import { toast } from "react-hot-toast";
 import DashboardLayout from "../../components/layouts/DashboardLayout";
 import IncomeOverview from "../../components/Income/IncomeOverview";
 import axiosInstance from "../../utils/axiosInstance";
 import { API_PATHS } from "../../utils/apiPaths";
 import Modal from "../../components/Modal";
 import AddIncomeForm from "../../components/Income/AddIncomeForm";
-import { toast } from "react-hot-toast";
 import IncomeList from "../../components/Income/IncomeList";
 import DeleteAlert from "../../components/DeleteAlert";
+import { TransactionPageSkeleton } from "../../components/States/Skeletons";
+import ErrorState from "../../components/States/ErrorState";
 
 const Income = () => {
-  const [incomeDate, setIncomeDate] = useState([]);
-  const [loading, setLoading] = useState(false);
-  const [openDeleteModel, setOpenDeleteAlert] = useState({
+  const [incomeData, setIncomeData] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+  const [isDeleting, setIsDeleting] = useState(false);
+
+  const [openDeleteAlert, setOpenDeleteAlert] = useState({
     show: false,
     data: null,
   });
+  const [openAddIncomeModal, setOpenAddIncomeModal] = useState(false);
+  const [editingIncome, setEditingIncome] = useState(null);
 
-  const [openAddIncomeModel, setOpenAddIncomeModel] = useState(false);
-
-  // Get All Income Details
-  const fetchIncomeDetails = async () => {
-    if (loading) return;
-
+  const fetchIncomeDetails = useCallback(async () => {
     setLoading(true);
+    setError(null);
 
     try {
-      const response = await axiosInstance.get(
-        `${API_PATHS.INCOME.GET_ALL_INCOME}`,
-      );
-
+      const response = await axiosInstance.get(API_PATHS.INCOME.GET_ALL_INCOME);
       if (response.data) {
-        setIncomeDate(response.data);
+        setIncomeData(response.data);
       }
-    } catch (error) {
-      console.log("Something went wrong, Please try again", error);
+    } catch (err) {
+      const message =
+        err.response?.data?.message ||
+        "Failed to load income records. Please try again.";
+      setError(message);
+      toast.error(message);
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
-  // Handle Add Income
-  const handleAddIncome = async (income) => {
-    const { source, amount, date, icon } = income;
-
-    //Validation Checks
-    if (!source.trim()) {
+  const validateIncomePayload = (income) => {
+    const { source, amount, date } = income;
+    if (!source?.trim()) {
       toast.error("Source is required");
-      return;
+      return false;
     }
     if (!amount || isNaN(amount) || Number(amount) <= 0) {
-      toast.error("Amount should be a valid number greater than 0.0");
-      return;
+      toast.error("Amount should be a valid number greater than 0");
+      return false;
     }
-
     if (!date) {
       toast.error("Date is required");
-      return;
+      return false;
     }
+    return true;
+  };
+
+  const handleAddIncome = async (income) => {
+    if (!validateIncomePayload(income)) return;
 
     try {
       await axiosInstance.post(API_PATHS.INCOME.ADD_INCOME, {
-        source,
-        amount,
-        date,
-        icon,
+        source: income.source.trim(),
+        amount: Number(income.amount),
+        date: income.date,
+        icon: income.icon,
       });
 
-      setOpenAddIncomeModel(false);
+      setOpenAddIncomeModal(false);
       toast.success("Income added successfully");
       fetchIncomeDetails();
-    } catch (error) {
-      console.log(
-        "Error while adding income",
-        error.response?.data?.message || error.message,
+    } catch (err) {
+      toast.error(
+        err.response?.data?.message || "Failed to add income. Please try again.",
       );
     }
   };
 
-  // Delete Income
+  const handleUpdateIncome = async (income) => {
+    if (!editingIncome?._id || !validateIncomePayload(income)) return;
+
+    try {
+      await axiosInstance.put(API_PATHS.INCOME.UPDATE_INCOME(editingIncome._id), {
+        source: income.source.trim(),
+        amount: Number(income.amount),
+        date: income.date,
+        icon: income.icon,
+      });
+
+      setEditingIncome(null);
+      toast.success("Income updated successfully");
+      fetchIncomeDetails();
+    } catch (err) {
+      toast.error(
+        err.response?.data?.message ||
+          "Failed to update income. Please try again.",
+      );
+    }
+  };
+
   const deleteIncome = async (id) => {
+    if (!id || isDeleting) return;
+    setIsDeleting(true);
+
     try {
       await axiosInstance.delete(API_PATHS.INCOME.DELETE_INCOME(id));
-
       setOpenDeleteAlert({ show: false, data: null });
-      toast.success("Income details deleted successfully");
+      toast.success("Income deleted successfully");
       fetchIncomeDetails();
-    } catch (error) {
-      console.error(
-        "Error deleting income:",
-        error.response?.data?.message || error.message,
+    } catch (err) {
+      toast.error(
+        err.response?.data?.message ||
+          "Failed to delete income. Please try again.",
       );
+    } finally {
+      setIsDeleting(false);
     }
   };
 
-  // handle download income details
   const handleDownloadIncomeDetails = async () => {
     try {
       const response = await axiosInstance.get(
         API_PATHS.INCOME.DOWNLOAD_INCOME,
-        {
-          responseType: "blob",
-        },
+        { responseType: "blob" },
       );
 
-      // Create a URL for the blob
       const url = window.URL.createObjectURL(new Blob([response.data]));
       const link = document.createElement("a");
       link.href = url;
@@ -113,57 +138,82 @@ const Income = () => {
       link.click();
       link.parentNode.removeChild(link);
       window.URL.revokeObjectURL(url);
-    } catch (error) {
-      console.error("Error downloading income details:", error);
+    } catch {
       toast.error("Failed to download income details. Please try again.");
     }
   };
 
   useEffect(() => {
     fetchIncomeDetails();
-
-    return () => {};
-  }, []);
+  }, [fetchIncomeDetails]);
 
   return (
     <DashboardLayout activeMenu="Income">
-      <div className="my-5 mx-auto">
-        <div className="grid grid-cols-1 gap-6">
-          <div className="">
+      {loading ? (
+        <TransactionPageSkeleton />
+      ) : error ? (
+        <div className="my-5">
+          <ErrorState
+            title="Could not load income records"
+            message={error}
+            onRetry={fetchIncomeDetails}
+          />
+        </div>
+      ) : (
+        <div className="my-5 mx-auto">
+          <div className="grid grid-cols-1 gap-6">
             <IncomeOverview
-              transactions={incomeDate}
-              onAddIncome={() => setOpenAddIncomeModel(true)}
+              transactions={incomeData}
+              onAddIncome={() => setOpenAddIncomeModal(true)}
+            />
+
+            <IncomeList
+              transactions={incomeData}
+              onEdit={(income) => setEditingIncome(income)}
+              onDelete={(id) => {
+                setOpenDeleteAlert({ show: true, data: id });
+              }}
+              onDownload={handleDownloadIncomeDetails}
+              onAddNew={() => setOpenAddIncomeModal(true)}
             />
           </div>
 
-          <IncomeList
-            transactions={incomeDate}
-            onDelete={(id) => {
-              setOpenDeleteAlert({ show: true, data: id });
-            }}
-            onDownload={handleDownloadIncomeDetails}
-          />
+          <Modal
+            isOpen={openAddIncomeModal}
+            onClose={() => setOpenAddIncomeModal(false)}
+            title="Add Income"
+          >
+            <AddIncomeForm onSubmit={handleAddIncome} />
+          </Modal>
+
+          <Modal
+            isOpen={Boolean(editingIncome)}
+            onClose={() => setEditingIncome(null)}
+            title="Edit Income"
+          >
+            {editingIncome && (
+              <AddIncomeForm
+                key={editingIncome._id}
+                initialData={editingIncome}
+                onSubmit={handleUpdateIncome}
+              />
+            )}
+          </Modal>
+
+          <Modal
+            isOpen={openDeleteAlert.show}
+            onClose={() => setOpenDeleteAlert({ show: false, data: null })}
+            title="Delete Income"
+          >
+            <DeleteAlert
+              content="Are you sure you want to delete this income record?"
+              isDeleting={isDeleting}
+              onCancel={() => setOpenDeleteAlert({ show: false, data: null })}
+              onDelete={() => deleteIncome(openDeleteAlert.data)}
+            />
+          </Modal>
         </div>
-
-        <Modal
-          isOpen={openAddIncomeModel}
-          onClose={() => setOpenAddIncomeModel(false)}
-          title="Add Income"
-        >
-          <AddIncomeForm onAddIncome={handleAddIncome} />
-        </Modal>
-
-        <Modal
-          isOpen={openDeleteModel.show}
-          onClose={() => setOpenDeleteAlert({ show: false, data: null })}
-          title="Delete Income"
-        >
-          <DeleteAlert
-            content="Are you sure you want to delete this income?"
-            onDelete={() => deleteIncome(openDeleteModel.data)}
-          />
-        </Modal>
-      </div>
+      )}
     </DashboardLayout>
   );
 };

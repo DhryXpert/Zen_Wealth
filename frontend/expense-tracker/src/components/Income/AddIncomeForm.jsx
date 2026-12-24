@@ -1,42 +1,45 @@
-import React, { useState } from "react";
+import { useState } from "react";
 import Input from "../Inputs/Input";
 import EmojiPickerPopup from "../EmojiPickerPopup";
+import { formatInputDate } from "../../utils/helper";
 
-const AddIncomeForm = ({ onAddIncome }) => {
+const AddIncomeForm = ({ onSubmit, initialData = null }) => {
   const [income, setIncome] = useState({
-    source: "",
-    amount: "",
-    date: "",
-    icon: "",
+    source: initialData?.source || "",
+    amount: initialData?.amount != null ? String(initialData.amount) : "",
+    date: formatInputDate(initialData?.date) || "",
+    icon: initialData?.icon || "",
   });
   const [loading, setLoading] = useState(false);
 
-  const handleChange = (key, value) => setIncome({ ...income, [key]: value });
+  const isEditMode = Boolean(initialData?._id);
 
-  const handleSubmit = async () => {
+  const handleChange = (key, value) =>
+    setIncome((prev) => ({ ...prev, [key]: value }));
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
     if (loading) return;
     setLoading(true);
     try {
-      await onAddIncome(income);
-    } catch (error) {
-      console.error(error);
+      await onSubmit(income);
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <div>
+    <form onSubmit={handleSubmit}>
+      <EmojiPickerPopup
+        icon={income.icon}
+        onSelect={(selectedIcon) => handleChange("icon", selectedIcon)}
+      />
 
-        <EmojiPickerPopup 
-            icon={income.icon}
-            onSelect={(selectedIcon) => handleChange("icon", selectedIcon)}
-        />
       <Input
         value={income.source}
         onChange={({ target }) => handleChange("source", target.value)}
         label="Income Source"
-        placeholder="Freelancing, Salary, etc"
+        placeholder="Freelancing, Salary, etc."
         type="text"
       />
 
@@ -46,27 +49,33 @@ const AddIncomeForm = ({ onAddIncome }) => {
         label="Income Amount"
         placeholder="Enter your income amount"
         type="number"
+        step="any"
+        min="0.01"
       />
 
       <Input
         value={income.date}
         onChange={({ target }) => handleChange("date", target.value)}
         label="Income Date"
-        placeholder="Enter your income date"
         type="date"
       />
 
       <div className="flex justify-end mt-6">
         <button
-          type="button"
-          className="add-btn add-btn-fill disabled:opacity-50 disabled:cursor-not-allowed disabled:pointer-events-none"
-          onClick={handleSubmit}
+          type="submit"
+          className="add-btn add-btn-fill disabled:opacity-50 disabled:cursor-not-allowed"
           disabled={loading}
         >
-          {loading ? "Adding..." : "Add Income"}
+          {loading
+            ? isEditMode
+              ? "Updating..."
+              : "Adding..."
+            : isEditMode
+              ? "Update Income"
+              : "Add Income"}
         </button>
       </div>
-    </div>
+    </form>
   );
 };
 
