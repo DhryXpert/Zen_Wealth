@@ -19,16 +19,29 @@ const chatRoutes = require("./routes/chatRoutes");
 const app = express();
 
 app.set("trust proxy", 1);
-app.use(helmet());
+app.use(
+  helmet({
+    crossOriginResourcePolicy: { policy: "cross-origin" },
+  }),
+);
 app.use(httpLogger);
+
+const normalizeOrigin = (value) =>
+  String(value || "")
+    .trim()
+    .replace(/^['"]|['"]$/g, "")
+    .replace(/\/+$/, "");
 
 const allowedOrigins = (process.env.CLIENT_URL || "")
   .split(",")
-  .map((origin) => origin.trim())
+  .map(normalizeOrigin)
   .filter(Boolean);
 
 const isLocalDevOrigin = (origin) =>
   /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(origin);
+
+const isProjectVercelOrigin = (origin) =>
+  /^https:\/\/zen-wealth(?:-[a-z0-9-]+)?\.vercel\.app$/i.test(origin);
 
 app.use(
   cors({
@@ -37,14 +50,20 @@ app.use(
         return callback(null, true);
       }
 
-      if (allowedOrigins.includes(origin)) {
+      const normalizedOrigin = normalizeOrigin(origin);
+
+      if (allowedOrigins.includes(normalizedOrigin)) {
+        return callback(null, true);
+      }
+
+      if (process.env.VERCEL && isProjectVercelOrigin(normalizedOrigin)) {
         return callback(null, true);
       }
 
       if (
         process.env.NODE_ENV !== "production" &&
         allowedOrigins.length === 0 &&
-        isLocalDevOrigin(origin)
+        isLocalDevOrigin(normalizedOrigin)
       ) {
         return callback(null, true);
       }
@@ -60,7 +79,23 @@ app.use(
 app.use(express.json({ limit: "100kb" }));
 app.use(cookieParser());
 
-app.get("/health", (_req, res) => {
+app.get("/", (_req, res) => {
+  res.status(200).json({
+    service: "Zen Wealth API",
+    status: "ok",
+    health: "/health",
+  });
+});
+
+app.get("/health", async (_req, res) => {
+  if (mongoose.connection.readyState !== 1 && process.env.MONGO_URI) {
+    try {
+      await connectDB();
+    } catch (err) {
+      logger.warn({ err }, "Health check DB connection attempt failed");
+    }
+  }
+
   const isConnected = mongoose.connection.readyState === 1;
   res.status(isConnected ? 200 : 503).json({
     status: isConnected ? "ok" : "disconnected",

@@ -87,11 +87,55 @@ describe("Security regression tests", () => {
     expect(bigRes.status).toBe(413);
   });
 
-  it("reports readiness status on GET /health", async () => {
+  it("reports readiness status on GET /health and API info on GET /", async () => {
+    const rootRes = await request(app).get("/");
+    expect(rootRes.status).toBe(200);
+    expect(rootRes.body.service).toBe("Zen Wealth API");
+
     const healthRes = await request(app).get("/health");
     expect(healthRes.status).toBe(200);
     expect(healthRes.body.status).toBe("ok");
     expect(healthRes.body.db).toBe("connected");
     expect(typeof healthRes.body.uptime).toBe("number");
+  });
+
+  it("enforces strict CORS while supporting normalized CLIENT_URL and rejecting unknown origins", async () => {
+    const allowedRes = await request(app)
+      .options("/api/v1/auth/login")
+      .set("Origin", "http://localhost:5173")
+      .set("Access-Control-Request-Method", "POST");
+    expect(allowedRes.status).toBe(204);
+    expect(allowedRes.headers["access-control-allow-origin"]).toBe(
+      "http://localhost:5173",
+    );
+
+    const blockedRes = await request(app)
+      .options("/api/v1/auth/login")
+      .set("Origin", "https://evil-attacker.com")
+      .set("Access-Control-Request-Method", "POST");
+    expect(blockedRes.status).toBe(403);
+
+    const prevVercel = process.env.VERCEL;
+    process.env.VERCEL = "1";
+    try {
+      const vercelRes = await request(app)
+        .options("/api/v1/auth/login")
+        .set("Origin", "https://zen-wealth-v1.vercel.app")
+        .set("Access-Control-Request-Method", "POST");
+      expect(vercelRes.status).toBe(204);
+      expect(vercelRes.headers["access-control-allow-origin"]).toBe(
+        "https://zen-wealth-v1.vercel.app",
+      );
+      expect(vercelRes.headers["access-control-allow-credentials"]).toBe("true");
+
+      const otherVercelRes = await request(app)
+        .options("/api/v1/auth/login")
+        .set("Origin", "https://attacker.vercel.app")
+        .set("Access-Control-Request-Method", "POST");
+      expect(otherVercelRes.status).toBe(403);
+    } finally {
+      if (prevVercel === undefined) delete process.env.VERCEL;
+      else process.env.VERCEL = prevVercel;
+    }
   });
 });
