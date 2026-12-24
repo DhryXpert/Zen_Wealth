@@ -2,20 +2,26 @@ const { GoogleGenAI } = require("@google/genai");
 const mongoose = require("mongoose");
 const Expense = require("../models/Expense");
 const Income = require("../models/Income");
+const { logger } = require("./logger");
 
 const DEFAULT_MIN_SIMILARITY_SCORE = 0.65;
 const DEFAULT_EMBEDDING_MODEL = "gemini-embedding-001";
+let genAIClientFactory = null;
+
+function setGenAIClientFactory(factory) {
+  genAIClientFactory = typeof factory === "function" ? factory : null;
+}
 
 function getGenAIClient() {
+  if (genAIClientFactory) {
+    return genAIClientFactory();
+  }
   if (!process.env.GEMINI_API_KEY) {
     throw new Error("GEMINI_API_KEY is not configured");
   }
   return new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
 }
 
-// ── Text representation ───────────────────────────────────────────
-// Format: "TYPE | DATE | CATEGORY_OR_SOURCE | AMOUNT | DESCRIPTION"
-// Strips legacy CDN URLs so image paths never pollute semantic embeddings.
 function formatTransactionText(transaction, type) {
   const date = new Date(transaction.date).toISOString().split("T")[0];
   const categoryOrSource =
@@ -53,9 +59,6 @@ async function generateEmbedding(text) {
   return values;
 }
 
-// ── Add transaction embedding to MongoDB doc ──────────────────────
-// Updates the saved doc in-place with its 768-dim embedding vector.
-// Returns true on success, false on failure (non-fatal to CRUD).
 async function addTransactionEmbedding(transaction, type) {
   try {
     const text = formatTransactionText(transaction, type);
@@ -65,7 +68,7 @@ async function addTransactionEmbedding(transaction, type) {
     await Model.findByIdAndUpdate(transaction._id, { $set: { embedding } });
     return true;
   } catch (err) {
-    console.error(`[VectorStore] Failed to embed ${type}:`, err.message);
+    logger.error({ err, type }, "Failed to embed transaction");
     return false;
   }
 }
@@ -119,7 +122,7 @@ async function similaritySearch(
       .sort((a, b) => b.score - a.score)
       .slice(0, k);
   } catch (err) {
-    console.error("[VectorStore] Similarity search failed:", err.message);
+    logger.error({ err }, "Vector similarity search failed");
     return [];
   }
 }
@@ -143,7 +146,7 @@ async function fallbackFetchRecentTransactions(userId, days = 30) {
       ...incomes.map((i) => ({ ...i.toObject(), type: "income" })),
     ];
   } catch (err) {
-    console.error("[VectorStore] Fallback fetch failed:", err.message);
+    logger.error({ err }, "VectorStore fallback fetch failed");
     return [];
   }
 }
@@ -183,12 +186,13 @@ async function syncUserTransactions(userId, limit = 5) {
 
     return { synced, remaining };
   } catch (err) {
-    console.error("[VectorStore] Sync failed:", err.message);
+    logger.error({ err }, "VectorStore sync failed");
     return { synced: 0, remaining: 0 };
   }
 }
 
 module.exports = {
+  setGenAIClientFactory,
   getGenAIClient,
   formatTransactionText,
   generateEmbedding,

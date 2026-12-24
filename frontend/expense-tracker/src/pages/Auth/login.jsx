@@ -76,7 +76,7 @@ const Login = () => {
           Please enter your details to log in
         </p>
 
-        <form onSubmit={handleLogin}>
+        <form noValidate onSubmit={handleLogin}>
           <Input
             value={email}
             onChange={({ target }) => {

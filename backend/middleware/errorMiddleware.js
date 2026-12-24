@@ -1,3 +1,5 @@
+const { logger } = require("../config/logger");
+
 const notFoundHandler = (req, res) => {
   res.status(404).json({
     message: `Route not found: ${req.method} ${req.originalUrl}`,
@@ -47,7 +49,7 @@ const errorHandler = (err, _req, res, _next) => {
       : 500;
 
   if (statusCode >= 500) {
-    console.error("[ServerError]", err);
+    logger.error({ err, statusCode }, "Unhandled server error");
   }
 
   res.status(statusCode).json({

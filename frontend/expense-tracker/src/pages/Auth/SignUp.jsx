@@ -96,7 +96,7 @@ const SignUp = () => {
           Join Zen Wealth today by entering your details below.
         </p>
 
-        <form onSubmit={handleSignUp}>
+        <form noValidate onSubmit={handleSignUp}>
           <ProfilePhotoSelector image={profilePic} setImage={setProfilePic} />
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-x-4">

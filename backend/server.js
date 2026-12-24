@@ -1,9 +1,13 @@
-require("dotenv").config();
+if (process.env.NODE_ENV !== "test") {
+  require("dotenv").config();
+}
 const express = require("express");
 const cors = require("cors");
 const helmet = require("helmet");
 const cookieParser = require("cookie-parser");
+const mongoose = require("mongoose");
 const connectDB = require("./config/db");
+const { logger, httpLogger } = require("./config/logger");
 const { apiLimiter } = require("./middleware/rateLimitMiddleware");
 const { notFoundHandler, errorHandler } = require("./middleware/errorMiddleware");
 const authRoutes = require("./routes/authRoutes");
@@ -16,6 +20,7 @@ const app = express();
 
 app.set("trust proxy", 1);
 app.use(helmet());
+app.use(httpLogger);
 
 const allowedOrigins = (process.env.CLIENT_URL || "")
   .split(",")
@@ -28,7 +33,6 @@ const isLocalDevOrigin = (origin) =>
 app.use(
   cors({
     origin: (origin, callback) => {
-      // Allow non-browser / same-origin server requests without Origin header
       if (!origin) {
         return callback(null, true);
       }
@@ -57,7 +61,12 @@ app.use(express.json({ limit: "100kb" }));
 app.use(cookieParser());
 
 app.get("/health", (_req, res) => {
-  res.send("OK");
+  const isConnected = mongoose.connection.readyState === 1;
+  res.status(isConnected ? 200 : 503).json({
+    status: isConnected ? "ok" : "disconnected",
+    db: isConnected ? "connected" : "disconnected",
+    uptime: process.uptime(),
+  });
 });
 
 // Ensure MongoDB connection is ready before any API route executes (cold-start safe on serverless)
@@ -66,7 +75,7 @@ app.use("/api", apiLimiter, async (_req, res, next) => {
     await connectDB();
     next();
   } catch (err) {
-    console.error("[DB] Connection error:", err.message);
+    logger.error({ err }, "Database connection middleware error");
     res.status(503).json({ message: "Database temporarily unavailable" });
   }
 });
@@ -86,10 +95,10 @@ const PORT = process.env.PORT || 5000;
 if (require.main === module && !process.env.VERCEL) {
   connectDB()
     .then(() => {
-      app.listen(PORT, () => console.log(`Server running on port ${PORT}`));
+      app.listen(PORT, () => logger.info({ port: PORT }, "Server running"));
     })
     .catch((err) => {
-      console.error("Failed to connect to MongoDB on startup:", err.message);
+      logger.error({ err }, "Failed to connect to MongoDB on startup");
       process.exit(1);
     });
 }

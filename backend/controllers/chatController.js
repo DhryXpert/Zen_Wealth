@@ -1,6 +1,7 @@
 const mongoose = require("mongoose");
 const Expense = require("../models/Expense");
 const Income = require("../models/Income");
+const { logger } = require("../config/logger");
 const {
   getGenAIClient,
   similaritySearch,
@@ -50,7 +51,7 @@ async function getFinancialSummary(userId) {
 
     return { totalIncome, totalExpenses, balance };
   } catch (err) {
-    console.error("[Chat] Financial summary error:", err.message);
+    logger.error({ err }, "Chat financial summary error");
     return { totalIncome: 0, totalExpenses: 0, balance: 0 };
   }
 }
@@ -137,7 +138,7 @@ exports.sendMessage = async (req, res) => {
 
     res.status(200).json({ reply: responseText });
   } catch (error) {
-    console.error("[Chat] sendMessage error:", error.message);
+    logger.error({ err: error }, "Chat sendMessage error");
 
     const errMsg = error.message || "";
     const isRateLimit =
@@ -167,7 +168,7 @@ exports.syncTransactions = async (req, res) => {
     const result = await syncUserTransactions(userId);
     res.status(200).json({ message: "Sync complete", ...result });
   } catch (error) {
-    console.error("[Chat] sync error:", error.message);
+    logger.error({ err: error }, "Chat sync error");
     res.status(500).json({ message: "Sync failed" });
   }
 };

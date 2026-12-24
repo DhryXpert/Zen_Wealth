@@ -2,6 +2,7 @@ const mongoose = require("mongoose");
 const ExcelJS = require("exceljs");
 const Expense = require("../models/Expense");
 const { addTransactionEmbedding } = require("../config/vectorStore");
+const { logger } = require("../config/logger");
 
 function dispatchEmbeddingAsync(doc, type) {
   setImmediate(() => {
@@ -33,7 +34,7 @@ exports.addExpense = async (req, res) => {
     dispatchEmbeddingAsync(newExpense, "expense");
     res.status(201).json(newExpense);
   } catch (error) {
-    console.error("Add Expense Error:", error.message);
+    logger.error({ err: error }, "Add Expense Error");
     res.status(500).json({ message: "Server Error" });
   }
 };
@@ -46,7 +47,7 @@ exports.getAllExpense = async (req, res) => {
     const expenses = await Expense.find({ userId }).sort({ date: -1 });
     res.json(expenses);
   } catch (error) {
-    console.error("Get Expenses Error:", error.message);
+    logger.error({ err: error }, "Get Expenses Error");
     res.status(500).json({ message: "Server Error" });
   }
 };
@@ -67,7 +68,7 @@ exports.updateExpense = async (req, res) => {
     const updatedExpense = await Expense.findOneAndUpdate(
       { _id: req.params.id, userId: req.user.id },
       { $set: updates },
-      { new: true, runValidators: true },
+      { returnDocument: "after", runValidators: true },
     );
 
     if (!updatedExpense) {
@@ -85,7 +86,7 @@ exports.updateExpense = async (req, res) => {
 
     res.status(200).json(updatedExpense);
   } catch (error) {
-    console.error("Update Expense Error:", error.message);
+    logger.error({ err: error }, "Update Expense Error");
     res.status(500).json({ message: "Server Error" });
   }
 };
@@ -108,7 +109,7 @@ exports.deleteExpense = async (req, res) => {
 
     res.json({ message: "Expense deleted successfully" });
   } catch (error) {
-    console.error("Delete Expense Error:", error.message);
+    logger.error({ err: error }, "Delete Expense Error");
     res.status(500).json({ message: "Server Error" });
   }
 };
@@ -149,7 +150,7 @@ exports.downloadExpenseExcel = async (req, res) => {
 
     res.send(Buffer.from(buffer));
   } catch (error) {
-    console.error("Download Error:", error.message);
+    logger.error({ err: error }, "Download Expense Excel Error");
     res.status(500).json({ message: "Server Error" });
   }
 };

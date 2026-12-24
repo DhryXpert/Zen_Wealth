@@ -1,6 +1,7 @@
 const Income = require("../models/Income");
 const Expense = require("../models/Expense");
 const { Types } = require("mongoose");
+const { logger } = require("../config/logger");
 
 // Dashboard Data
 exports.getDashboardData = async (req, res) => {
@@ -93,7 +94,7 @@ exports.getDashboardData = async (req, res) => {
       recentTransactions,
     });
   } catch (error) {
-    console.error("Dashboard Error:", error.message);
+    logger.error({ err: error }, "Dashboard Error");
     res.status(500).json({ message: "Server Error" });
   }
 };

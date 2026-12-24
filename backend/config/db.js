@@ -1,5 +1,6 @@
 const mongoose = require("mongoose");
 const dns = require("dns");
+const { logger } = require("./logger");
 
 // Opt-in DNS override only when explicitly requested (e.g. local ISP blocking SRV lookups)
 if (process.env.USE_PUBLIC_DNS === "true") {
@@ -25,7 +26,7 @@ const connectDB = async () => {
         serverSelectionTimeoutMS: 5000,
       })
       .then((mongooseInstance) => {
-        console.log("MongoDB connected");
+        logger.info("MongoDB connected");
         return mongooseInstance;
       })
       .catch((err) => {

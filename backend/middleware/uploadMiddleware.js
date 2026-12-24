@@ -1,5 +1,6 @@
 const multer = require("multer");
 const cloudinary = require("cloudinary").v2;
+const { logger } = require("../config/logger");
 
 const ALLOWED_MIME_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
 const MAX_FILE_SIZE_BYTES = 2 * 1024 * 1024; // 2 MB
@@ -75,7 +76,7 @@ const deleteFromCloudinary = async (publicId) => {
   try {
     await cloudinary.uploader.destroy(publicId, { resource_type: "image" });
   } catch (err) {
-    console.error("[Cloudinary] Cleanup failed:", err.message);
+    logger.error({ err, publicId }, "Cloudinary cleanup failed");
   }
 };
 
