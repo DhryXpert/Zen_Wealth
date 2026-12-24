@@ -1,15 +1,16 @@
+const mongoose = require("mongoose");
 const xlsx = require("xlsx");
 const Income = require("../models/Income");
 const { addTransactionEmbedding } = require("../config/vectorStore");
-// Add Income Source
+
+// Add Income
 exports.addIncome = async (req, res) => {
   const userId = req.user.id;
 
   try {
     const { icon, source, amount, date } = req.body;
 
-    // Validation: Check for missing fields
-    if (!source || !amount || !date) {
+    if (!source || amount === undefined || amount === null || !date) {
       return res.status(400).json({ message: "All fields are required" });
     }
 
@@ -29,7 +30,7 @@ exports.addIncome = async (req, res) => {
   }
 };
 
-// Get All Income Source
+// Get All Income
 exports.getAllIncome = async (req, res) => {
   const userId = req.user.id;
 
@@ -41,10 +42,22 @@ exports.getAllIncome = async (req, res) => {
   }
 };
 
-// Delete Income Source
+// Delete Income (ownership verified)
 exports.deleteIncome = async (req, res) => {
   try {
-    await Income.findByIdAndDelete(req.params.id);
+    if (!mongoose.isValidObjectId(req.params.id)) {
+      return res.status(400).json({ message: "Invalid income ID" });
+    }
+
+    const deletedIncome = await Income.findOneAndDelete({
+      _id: req.params.id,
+      userId: req.user.id,
+    });
+
+    if (!deletedIncome) {
+      return res.status(404).json({ message: "Income not found" });
+    }
+
     res.json({ message: "Income deleted successfully" });
   } catch (error) {
     res.status(500).json({ message: "Server Error" });
@@ -57,7 +70,6 @@ exports.downloadIncomeExcel = async (req, res) => {
   try {
     const income = await Income.find({ userId }).sort({ date: -1 });
 
-    // Prepare data for Excel
     const data = income.map((item) => ({
       Source: item.source,
       Amount: item.amount,
@@ -67,18 +79,16 @@ exports.downloadIncomeExcel = async (req, res) => {
     const wb = xlsx.utils.book_new();
     const ws = xlsx.utils.json_to_sheet(data);
     xlsx.utils.book_append_sheet(wb, ws, "Income");
-    
-    // Generate buffer instead of writing to file
+
     const buffer = xlsx.write(wb, { type: "buffer", bookType: "xlsx" });
 
-    // Set headers for download
     res.setHeader(
       "Content-Disposition",
-      "attachment; filename=income_details.xlsx"
+      "attachment; filename=income_details.xlsx",
     );
     res.setHeader(
       "Content-Type",
-      "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+      "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
     );
 
     res.send(buffer);

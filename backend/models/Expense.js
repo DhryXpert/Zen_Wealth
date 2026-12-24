@@ -11,6 +11,10 @@ const ExpenseSchema = new mongoose.Schema(
     category: { type: String, required: true }, // Example: Food, Rent, Groceries
     amount: { type: Number, required: true },
     date: { type: Date, default: Date.now },
+    embedding: {
+      type: [Number],
+      select: false,
+    },
   },
   { timestamps: true },
 );

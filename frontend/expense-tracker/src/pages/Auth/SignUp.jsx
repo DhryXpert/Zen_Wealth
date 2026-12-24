@@ -7,7 +7,6 @@ import ProfilePhotoSelector from "../../components/Inputs/ProfilePhotoSelector";
 import axiosInstance from "../../utils/axiosInstance";
 import { API_PATHS } from "../../utils/apiPaths";
 import { useUser } from "../../context/UserContextObject";
-import uploadImage from "../../utils/uploadImages";
 
 const SignUp = () => {
   const [profilePic, setProfilePic] = useState(null);
@@ -48,18 +47,24 @@ const SignUp = () => {
     setIsLoading(true);
 
     try {
-      let profileImageUrl = "";
+      let response;
       if (profilePic) {
-        const imgUploadRes = await uploadImage(profilePic);
-        profileImageUrl = imgUploadRes.imageUrl || "";
-      }
+        const formData = new FormData();
+        formData.append("fullName", trimmedName);
+        formData.append("email", trimmedEmail);
+        formData.append("password", password);
+        formData.append("image", profilePic);
 
-      const response = await axiosInstance.post(API_PATHS.AUTH.REGISTER, {
-        fullName: trimmedName,
-        email: trimmedEmail,
-        password,
-        profileImageUrl,
-      });
+        response = await axiosInstance.post(API_PATHS.AUTH.REGISTER, formData, {
+          headers: { "Content-Type": "multipart/form-data" },
+        });
+      } else {
+        response = await axiosInstance.post(API_PATHS.AUTH.REGISTER, {
+          fullName: trimmedName,
+          email: trimmedEmail,
+          password,
+        });
+      }
 
       const { token, user } = response.data;
 

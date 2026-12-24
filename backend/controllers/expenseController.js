@@ -1,15 +1,16 @@
+const mongoose = require("mongoose");
 const xlsx = require("xlsx");
 const Expense = require("../models/Expense");
 const { addTransactionEmbedding } = require("../config/vectorStore");
-// Add Expense category
+
+// Add Expense
 exports.addExpense = async (req, res) => {
   const userId = req.user.id;
 
   try {
     const { icon, category, amount, date } = req.body;
 
-    // Validation: Check for missing fields
-    if (!category || !amount || !date) {
+    if (!category || amount === undefined || amount === null || !date) {
       return res.status(400).json({ message: "All fields are required" });
     }
 
@@ -29,7 +30,7 @@ exports.addExpense = async (req, res) => {
   }
 };
 
-// Get All Expense Source
+// Get All Expenses
 exports.getAllExpense = async (req, res) => {
   const userId = req.user.id;
 
@@ -41,10 +42,22 @@ exports.getAllExpense = async (req, res) => {
   }
 };
 
-// Delete Expense category
+// Delete Expense (ownership verified)
 exports.deleteExpense = async (req, res) => {
   try {
-    await Expense.findByIdAndDelete(req.params.id);
+    if (!mongoose.isValidObjectId(req.params.id)) {
+      return res.status(400).json({ message: "Invalid expense ID" });
+    }
+
+    const deletedExpense = await Expense.findOneAndDelete({
+      _id: req.params.id,
+      userId: req.user.id,
+    });
+
+    if (!deletedExpense) {
+      return res.status(404).json({ message: "Expense not found" });
+    }
+
     res.json({ message: "Expense deleted successfully" });
   } catch (error) {
     res.status(500).json({ message: "Server Error" });
@@ -57,9 +70,8 @@ exports.downloadExpenseExcel = async (req, res) => {
   try {
     const expenses = await Expense.find({ userId }).sort({ date: -1 });
 
-    // Prepare data for Excel
     const data = expenses.map((item) => ({
-      category: item.category,
+      Category: item.category,
       Amount: item.amount,
       Date: item.date,
     }));
@@ -68,17 +80,15 @@ exports.downloadExpenseExcel = async (req, res) => {
     const ws = xlsx.utils.json_to_sheet(data);
     xlsx.utils.book_append_sheet(wb, ws, "Expense");
 
-    // Generate buffer instead of writing to file
     const buffer = xlsx.write(wb, { type: "buffer", bookType: "xlsx" });
 
-    // Set headers for download
     res.setHeader(
       "Content-Disposition",
-      "attachment; filename=expense_details.xlsx"
+      "attachment; filename=expense_details.xlsx",
     );
     res.setHeader(
       "Content-Type",
-      "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+      "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
     );
 
     res.send(buffer);

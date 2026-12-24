@@ -1,7 +1,6 @@
 require("dotenv").config();
 const express = require("express");
 const cors = require("cors");
-const path = require("path");
 const connectDB = require("./config/db");
 const authRoutes = require("./routes/authRoutes");
 const incomeRoutes = require("./routes/incomeRoutes");
@@ -34,9 +33,6 @@ app.use("/api/v1/expense", expenseRoutes);
 app.use("/api/v1/dashboard", dashboardRoutes);
 app.use("/api/v1/chat", chatRoutes);
 
-// Server uploads folder
-app.use("/uploads", express.static(path.join(__dirname, "uploads")));
-
 const PORT = process.env.PORT || 5000;
 
 // Only listen on a port when NOT running on Vercel (e.g., Render, local dev)
@@ -45,4 +41,3 @@ if (!process.env.VERCEL) {
 }
 
 module.exports = app;
-

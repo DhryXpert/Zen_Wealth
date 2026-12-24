@@ -1,16 +1,43 @@
 const mongoose = require("mongoose");
-
 const bcrypt = require("bcryptjs");
 
 const UserSchema = new mongoose.Schema(
   {
-    fullName: { type: String, required: true },
-    email: { type: String, required: true, unique: true },
-    password: { type: String, required: true },
-    profileImageUrl: { type: String, default: null },
+    fullName: {
+      type: String,
+      required: true,
+      trim: true,
+      maxlength: 80,
+    },
+    email: {
+      type: String,
+      required: true,
+      unique: true,
+      trim: true,
+      lowercase: true,
+    },
+    password: {
+      type: String,
+      required: true,
+      minlength: 8,
+      select: false,
+    },
+    profileImageUrl: {
+      type: String,
+      default: null,
+    },
   },
   { timestamps: true },
 );
+
+const stripSensitiveFields = (_doc, ret) => {
+  delete ret.password;
+  delete ret.__v;
+  return ret;
+};
+
+UserSchema.set("toJSON", { transform: stripSensitiveFields });
+UserSchema.set("toObject", { transform: stripSensitiveFields });
 
 // Hash password before saving
 UserSchema.pre("save", async function () {
