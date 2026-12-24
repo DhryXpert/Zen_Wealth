@@ -26,12 +26,18 @@ const UserSchema = new mongoose.Schema(
       type: String,
       default: null,
     },
+    refreshTokenHashes: {
+      type: [String],
+      select: false,
+      default: [],
+    },
   },
   { timestamps: true },
 );
 
 const stripSensitiveFields = (_doc, ret) => {
   delete ret.password;
+  delete ret.refreshTokenHashes;
   delete ret.__v;
   return ret;
 };

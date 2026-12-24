@@ -1,16 +1,16 @@
-const { GoogleGenerativeAI } = require("@google/generative-ai");
+const { GoogleGenAI } = require("@google/genai");
 const mongoose = require("mongoose");
 const Expense = require("../models/Expense");
 const Income = require("../models/Income");
 
 const DEFAULT_MIN_SIMILARITY_SCORE = 0.65;
+const DEFAULT_EMBEDDING_MODEL = "gemini-embedding-001";
 
-function getEmbeddingModel() {
+function getGenAIClient() {
   if (!process.env.GEMINI_API_KEY) {
     throw new Error("GEMINI_API_KEY is not configured");
   }
-  const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
-  return genAI.getGenerativeModel({ model: "gemini-embedding-001" });
+  return new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
 }
 
 // ── Text representation ───────────────────────────────────────────
@@ -35,12 +35,22 @@ function formatTransactionText(transaction, type) {
 
 // ── Generate embedding vector ─────────────────────────────────────
 async function generateEmbedding(text) {
-  const embeddingModel = getEmbeddingModel();
-  const result = await embeddingModel.embedContent({
-    content: { parts: [{ text }] },
-    outputDimensionality: 768,
+  const ai = getGenAIClient();
+  const model = process.env.GEMINI_EMBEDDING_MODEL || DEFAULT_EMBEDDING_MODEL;
+
+  const response = await ai.models.embedContent({
+    model,
+    contents: text,
+    config: {
+      outputDimensionality: 768,
+    },
   });
-  return result.embedding.values;
+
+  const values = response?.embeddings?.[0]?.values;
+  if (!Array.isArray(values) || values.length === 0) {
+    throw new Error("Failed to generate embedding vector");
+  }
+  return values;
 }
 
 // ── Add transaction embedding to MongoDB doc ──────────────────────
@@ -61,12 +71,6 @@ async function addTransactionEmbedding(transaction, type) {
 }
 
 // ── Similarity search via MongoDB Atlas Vector Search ─────────────
-// Requires a Vector Search index named "transaction_vector_index"
-// on BOTH the incomes and expenses collections:
-// { "fields": [
-//   { "type": "vector", "path": "embedding", "numDimensions": 768, "similarity": "cosine" },
-//   { "type": "filter", "path": "userId" }
-// ] }
 async function similaritySearch(
   userId,
   queryText,
@@ -107,15 +111,13 @@ async function similaritySearch(
       Income.aggregate(vectorSearchStage(queryEmbedding, userIdObj)),
     ]);
 
-    const combined = [
+    return [
       ...expenseResults.map((r) => ({ ...r, type: "expense" })),
       ...incomeResults.map((r) => ({ ...r, type: "income" })),
     ]
       .filter((r) => typeof r.score === "number" && r.score >= minScore)
       .sort((a, b) => b.score - a.score)
       .slice(0, k);
-
-    return combined;
   } catch (err) {
     console.error("[VectorStore] Similarity search failed:", err.message);
     return [];
@@ -146,7 +148,7 @@ async function fallbackFetchRecentTransactions(userId, days = 30) {
   }
 }
 
-// ── Sync existing transactions (on-demand, first chat use) ─────────
+// ── Sync existing transactions (on-demand) ─────────────────────────
 async function syncUserTransactions(userId, limit = 5) {
   try {
     const unsyncedFilter = {
@@ -187,6 +189,7 @@ async function syncUserTransactions(userId, limit = 5) {
 }
 
 module.exports = {
+  getGenAIClient,
   formatTransactionText,
   generateEmbedding,
   addTransactionEmbedding,

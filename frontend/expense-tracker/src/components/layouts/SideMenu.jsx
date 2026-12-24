@@ -2,6 +2,8 @@ import { useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { SIDE_MENU_DATA } from "../../utils/data";
 import { useUser } from "../../context/UserContextObject";
+import axiosInstance from "../../utils/axiosInstance";
+import { API_PATHS } from "../../utils/apiPaths";
 import CharAvatar from "../Cards/CharAvatar";
 import Modal from "../Modal";
 
@@ -22,10 +24,16 @@ const SideMenu = ({ activeMenu, onNavigate }) => {
     onNavigate?.();
   };
 
-  const handleLogout = () => {
-    clearUser();
-    onNavigate?.();
-    navigate("/login", { replace: true });
+  const handleLogout = async () => {
+    try {
+      await axiosInstance.post(API_PATHS.AUTH.LOGOUT);
+    } catch {
+      // Clear local session even if server logout call fails
+    } finally {
+      clearUser();
+      onNavigate?.();
+      navigate("/login", { replace: true });
+    }
   };
 
   return (

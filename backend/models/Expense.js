@@ -7,9 +7,18 @@ const ExpenseSchema = new mongoose.Schema(
       ref: "User",
       required: true,
     },
-    icon: { type: String },
-    category: { type: String, required: true }, // Example: Food, Rent, Groceries
-    amount: { type: Number, required: true },
+    icon: { type: String, trim: true, maxlength: 255 },
+    category: {
+      type: String,
+      required: true,
+      trim: true,
+      maxlength: 100,
+    },
+    amount: {
+      type: Number,
+      required: true,
+      min: [0.01, "Amount must be greater than 0"],
+    },
     date: { type: Date, default: Date.now },
     embedding: {
       type: [Number],
@@ -18,5 +27,8 @@ const ExpenseSchema = new mongoose.Schema(
   },
   { timestamps: true },
 );
+
+ExpenseSchema.index({ userId: 1, date: -1 });
+ExpenseSchema.index({ userId: 1, category: 1, date: -1 });
 
 module.exports = mongoose.model("Expense", ExpenseSchema);

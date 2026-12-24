@@ -14,15 +14,18 @@ exports.protect = async (req, res, next) => {
 
   try {
     const decoded = jwt.verify(token, process.env.JWT_SECRET);
-    const user = await User.findById(decoded.id).select("-password");
+    if (decoded.type && decoded.type !== "access") {
+      return res.status(401).json({ message: "Not authorized, invalid token type" });
+    }
 
+    const user = await User.findById(decoded.id).select("-password");
     if (!user) {
       return res.status(401).json({ message: "Not authorized, user not found" });
     }
 
     req.user = user;
     next();
-  } catch (err) {
+  } catch (_err) {
     res.status(401).json({ message: "Not authorized, token failed" });
   }
 };

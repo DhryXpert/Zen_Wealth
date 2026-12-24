@@ -1,8 +1,16 @@
 const express = require("express");
 const { protect } = require("../middleware/authMiddleware");
+const { authLimiter } = require("../middleware/rateLimitMiddleware");
+const { validate } = require("../middleware/validateMiddleware");
+const {
+  registerBodySchema,
+  loginBodySchema,
+} = require("../validators/authValidator");
 const {
   registerUser,
   loginUser,
+  refreshToken,
+  logoutUser,
   getUserInfo,
 } = require("../controllers/authController");
 const {
@@ -12,15 +20,23 @@ const {
 
 const router = express.Router();
 
-router.post("/register", handleImageUpload("image"), registerUser);
-router.post("/login", loginUser);
+router.post(
+  "/register",
+  authLimiter,
+  handleImageUpload("image"),
+  validate({ body: registerBodySchema }),
+  registerUser,
+);
+router.post("/login", authLimiter, validate({ body: loginBodySchema }), loginUser);
+router.post("/refresh", refreshToken);
+router.post("/logout", logoutUser);
 router.get("/getUser", protect, getUserInfo);
 
 router.post(
   "/upload-image",
   protect,
   handleImageUpload("image"),
-  async (req, res) => {
+  async (req, res, next) => {
     if (!req.file) {
       return res.status(400).json({ message: "No file uploaded" });
     }
@@ -29,9 +45,7 @@ router.post(
       const { imageUrl } = await uploadBufferToCloudinary(req.file.buffer);
       res.status(200).json({ imageUrl });
     } catch (err) {
-      res
-        .status(500)
-        .json({ message: "Failed to upload image", error: err.message });
+      next(err);
     }
   },
 );

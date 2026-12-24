@@ -7,9 +7,18 @@ const IncomeSchema = new mongoose.Schema(
       ref: "User",
       required: true,
     },
-    icon: { type: String },
-    source: { type: String, required: true }, // Example: Salary, Freelance, etc.
-    amount: { type: Number, required: true },
+    icon: { type: String, trim: true, maxlength: 255 },
+    source: {
+      type: String,
+      required: true,
+      trim: true,
+      maxlength: 100,
+    },
+    amount: {
+      type: Number,
+      required: true,
+      min: [0.01, "Amount must be greater than 0"],
+    },
     date: { type: Date, default: Date.now },
     embedding: {
       type: [Number],
@@ -18,5 +27,8 @@ const IncomeSchema = new mongoose.Schema(
   },
   { timestamps: true },
 );
+
+IncomeSchema.index({ userId: 1, date: -1 });
+IncomeSchema.index({ userId: 1, source: 1, date: -1 });
 
 module.exports = mongoose.model("Income", IncomeSchema);

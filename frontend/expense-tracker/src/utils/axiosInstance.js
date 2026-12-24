@@ -23,6 +23,7 @@ const processQueue = (error, token = null) => {
 const axiosInstance = axios.create({
   baseURL: BASE_URL,
   timeout: 10000,
+  withCredentials: true,
   headers: {
     "Content-Type": "application/json",
     Accept: "application/json",
